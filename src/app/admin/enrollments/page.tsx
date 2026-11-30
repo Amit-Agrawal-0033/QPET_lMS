@@ -43,10 +43,14 @@ export default function AdminEnrollmentsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchDropdowns();
+  }, []);
 
   useEffect(() => {
     fetchEnrollments();
-    fetchDropdowns();
   }, [statusFilter, paymentStatusFilter]);
 
   const fetchEnrollments = async () => {
@@ -167,6 +171,13 @@ export default function AdminEnrollmentsPage() {
         return;
       }
 
+      const createdNumber = data.enrollment?.enrollmentNumber;
+      if (createdNumber) {
+        setSuccessBanner(`Enrollment created successfully: ${createdNumber}`);
+      } else {
+        setSuccessBanner("Enrollment created successfully.");
+      }
+
       setIsModalOpen(false);
       fetchEnrollments();
     } catch (err: any) {
@@ -186,7 +197,7 @@ export default function AdminEnrollmentsPage() {
               Course Enrollments
             </h1>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/80">
-              {enrollments.length} Active Records
+              {enrollments.length} Shown
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -202,6 +213,22 @@ export default function AdminEnrollmentsPage() {
           <span>New Course Enrollment</span>
         </button>
       </div>
+
+      {/* Dismissible Success Banner */}
+      {successBanner && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span className="font-medium">{successBanner}</span>
+          </div>
+          <button
+            onClick={() => setSuccessBanner(null)}
+            className="text-emerald-500 hover:text-emerald-700 p-1 rounded-lg hover:bg-emerald-100/60 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex flex-col lg:flex-row gap-3 items-center justify-between">
@@ -356,7 +383,7 @@ export default function AdminEnrollmentsPage() {
       {/* Create Enrollment Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 animate-in fade-in zoom-in-95 duration-150">
+          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200/60 flex items-center justify-center text-blue-600">
@@ -518,6 +545,12 @@ export default function AdminEnrollmentsPage() {
                         <div className="flex justify-between items-center text-xs text-emerald-700">
                           <span>Discount / Concession:</span>
                           <span className="font-bold">- ₹{discF.toLocaleString("en-IN")}</span>
+                        </div>
+                      )}
+                      {discF > baseF && (
+                        <div className="flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50/80 px-2.5 py-1.5 rounded-lg border border-amber-200/80">
+                          <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span>Discount exceeds the agreed course fee (Net fee is ₹0).</span>
                         </div>
                       )}
                       <div className="flex justify-between items-center text-xs pt-1 border-t border-blue-200/80 font-bold">
