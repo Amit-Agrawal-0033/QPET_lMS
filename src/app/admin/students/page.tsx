@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Users,
   UserPlus,
@@ -37,6 +37,7 @@ export default function AdminStudentsPage() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [isDropModalOpen, setIsDropModalOpen] = useState(false);
+  const [isReactivateModalOpen, setIsReactivateModalOpen] = useState(false);
 
   const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
 
@@ -77,10 +78,25 @@ export default function AdminStudentsPage() {
   const [successInfo, setSuccessInfo] = useState<any | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const isInitialMount = useRef(true);
+
   useEffect(() => {
-    fetchStudents();
     fetchCourses();
-  }, [statusFilter]);
+  }, []);
+
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      fetchStudents();
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      fetchStudents();
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [search, statusFilter]);
 
   const fetchStudents = async () => {
     try {
@@ -115,7 +131,11 @@ export default function AdminStudentsPage() {
   };
 
   const copyCreds = (username: string, pass: string) => {
-    const text = `QPET LMS Student Login Credentials:\nLogin Mobile: ${username}\nPassword: ${pass}\nPortal URL: http://localhost:3005/login`;
+    const portalUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/login`
+        : "https://qpetlms.qgroup.co.in/login";
+    const text = `QPET LMS Student Login Credentials:\nLogin Mobile: ${username}\nPassword: ${pass}\nPortal URL: ${portalUrl}`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
@@ -293,28 +313,43 @@ export default function AdminStudentsPage() {
     }
   };
 
-  // Reactivate Student
-  const handleReactivate = async (student: any) => {
-    if (!confirm(`Are you sure you want to reactivate ${student.fullName}?`)) return;
+  // Open Reactivate Modal
+  const openReactivateModal = (student: any) => {
+    setSelectedStudent(student);
+    setModalError(null);
+    setIsReactivateModalOpen(true);
+  };
+
+  // Submit Reactivate
+  const handleReactivateStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedStudent) return;
+    setModalError(null);
+    setSaving(true);
 
     try {
       const res = await fetch("/api/admin/students", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          studentId: student._id,
+          studentId: selectedStudent._id,
           action: "reactivate",
         }),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || "Failed to reactivate student.");
+        setModalError(data.error || "Failed to reactivate student.");
+        setSaving(false);
         return;
       }
+
+      setIsReactivateModalOpen(false);
       fetchStudents();
-    } catch (err) {
-      alert("Network error.");
+    } catch (err: any) {
+      setModalError("Network error.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -543,7 +578,7 @@ export default function AdminStudentsPage() {
                         {/* Drop / Reactivate Button */}
                         {st.registrationStatus === "dropped" || st.registrationStatus === "inactive" ? (
                           <button
-                            onClick={() => handleReactivate(st)}
+                            onClick={() => openReactivateModal(st)}
                             className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 shadow-sm transition-colors flex items-center gap-1"
                             title="Reactivate Student"
                           >
@@ -844,6 +879,55 @@ export default function AdminStudentsPage() {
                   className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl shadow-sm transition-all"
                 >
                   {saving ? "Processing..." : "Confirm Drop"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reactivate Student Modal */}
+      {isReactivateModalOpen && selectedStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <RotateCcw className="w-5 h-5 text-emerald-600" />
+                Reactivate Student Account
+              </h2>
+              <button
+                onClick={() => setIsReactivateModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Are you sure you want to reactivate <strong>{selectedStudent.fullName}</strong>? Their status will be restored to active/approved, allowing them to resume courses and access the student portal.
+            </p>
+
+            {modalError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                {modalError}
+              </div>
+            )}
+
+            <form onSubmit={handleReactivateStudent} className="space-y-4 text-xs">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsReactivateModalOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition-all"
+                >
+                  {saving ? "Reactivating..." : "Confirm Reactivate"}
                 </button>
               </div>
             </form>
