@@ -4,6 +4,7 @@ import { User } from "@/lib/models/User";
 import { StudentProfile } from "@/lib/models/StudentProfile";
 import { Course } from "@/lib/models/Course";
 import { logAudit } from "@/lib/services/audit.service";
+import { notifyAdminsAndTrainers } from "@/lib/services/notification.service";
 
 export async function POST(req: NextRequest) {
   try {
@@ -125,6 +126,19 @@ export async function POST(req: NextRequest) {
         courseTitle: course.title,
         status: "pending_approval",
       },
+    });
+
+    await notifyAdminsAndTrainers({
+      title: "New Student Registration Request",
+      message: `${fullName.trim()} (${cleanMobile}) submitted a new admission request for ${course.title}.`,
+      type: "registration",
+      link: "/admin/registrations",
+      requiredPerm: "viewRegistrations",
+      metadata: {
+        studentId: studentProfile._id.toString(),
+        courseTitle: course.title,
+      },
+      createdBy: fullName.trim(),
     });
 
     return NextResponse.json({

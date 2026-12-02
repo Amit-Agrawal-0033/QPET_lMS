@@ -23,16 +23,44 @@ import {
   Sparkles,
   PieChart,
   User,
+  Megaphone,
+  X,
 } from "lucide-react";
 
 export default function StudentDashboardPage() {
   const [data, setData] = useState<any | null>(null);
+  const [announcements, setAnnouncements] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     fetchDashboard();
+    fetch("/api/notifications?unreadOnly=true&limit=10", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.success && Array.isArray(json.notifications)) {
+          setAnnouncements(
+            json.notifications.filter(
+              (n: any) => n.type === "announcement" || n.type === "emi"
+            )
+          );
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const dismissNotice = async (id: string) => {
+    setAnnouncements((prev) => prev.filter((a) => a._id !== id));
+    try {
+      await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+    } catch {
+      // ignore
+    }
+  };
 
   const fetchDashboard = async () => {
     try {
@@ -123,6 +151,60 @@ export default function StudentDashboardPage() {
 
   return (
     <div className="space-y-8">
+      {/* Unread Important Announcements & EMI Alerts */}
+      {announcements.length > 0 && (
+        <div className="space-y-2.5">
+          {announcements.slice(0, 3).map((notice) => (
+            <div
+              key={notice._id}
+              className={`p-4 rounded-2xl border flex items-start justify-between gap-3 shadow-2xs ${
+                notice.type === "emi"
+                  ? "bg-amber-50 border-amber-200 text-amber-900"
+                  : "bg-indigo-50 border-indigo-200 text-indigo-900"
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <div
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                    notice.type === "emi"
+                      ? "bg-amber-100 text-amber-700"
+                      : "bg-indigo-100 text-indigo-700"
+                  }`}
+                >
+                  {notice.type === "emi" ? (
+                    <Clock className="w-4 h-4" />
+                  ) : (
+                    <Megaphone className="w-4 h-4" />
+                  )}
+                </div>
+                <div className="space-y-0.5 text-xs">
+                  <p className="font-bold">{notice.title}</p>
+                  <p className="opacity-90 leading-relaxed">{notice.message}</p>
+                  {notice.link && (
+                    <Link
+                      href={notice.link}
+                      onClick={() => dismissNotice(notice._id)}
+                      className="inline-flex items-center gap-1 font-bold underline underline-offset-2 pt-1"
+                    >
+                      <span>View Details</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </Link>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => dismissNotice(notice._id)}
+                title="Mark as read"
+                className="p-1 rounded-lg hover:bg-black/5 transition-colors shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* 1. Header Banner / Student Identity Card */}
       <div className="relative overflow-hidden bg-gradient-to-r from-teal-800 via-teal-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl shadow-teal-950/15 border border-teal-700/40">
         <div className="absolute right-0 top-0 -mt-12 -mr-12 w-80 h-80 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />

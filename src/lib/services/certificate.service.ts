@@ -4,6 +4,7 @@ import { Enrollment } from "../models/Enrollment";
 import { StudentProfile } from "../models/StudentProfile";
 import { generateCertificateNumber } from "./enrollment-number.service";
 import { logAudit } from "./audit.service";
+import { notifyStudentByProfileId } from "./notification.service";
 import crypto from "crypto";
 import mongoose from "mongoose";
 
@@ -114,6 +115,21 @@ export async function issueCertificate(input: IssueCertificateInput): Promise<IC
     ipAddress: ipAddress || "system",
   });
 
+  // Notify student about issued certificate
+  await notifyStudentByProfileId(student._id as mongoose.Types.ObjectId, {
+    title: `Certificate Issued: ${enrollment.courseNameSnapshot}`,
+    message: `Congratulations! Your certificate (${certNumber}) for ${enrollment.courseNameSnapshot} (${enrollment.enrollmentNumber}) has been issued and is ready to download.`,
+    type: "certificate",
+    link: "/student/certificates",
+    metadata: {
+      certificateId: certificate._id.toString(),
+      certificateNumber: certNumber,
+      enrollmentId: enrollment._id.toString(),
+      enrollmentNumber: enrollment.enrollmentNumber,
+    },
+    createdBy: finalUserName,
+  });
+
   return certificate;
 }
 
@@ -147,6 +163,18 @@ export async function revokeCertificate(
       certificateNumber: cert.certificateNumber,
       reason: cert.revocationReason,
     },
+  });
+
+  await notifyStudentByProfileId(cert.studentId as mongoose.Types.ObjectId, {
+    title: "Certificate Status Update",
+    message: `Your certificate (${cert.certificateNumber}) has been marked as revoked. Reason: ${cert.revocationReason}. Please contact administration for details.`,
+    type: "certificate",
+    link: "/student/certificates",
+    metadata: {
+      certificateId: cert._id.toString(),
+      certificateNumber: cert.certificateNumber,
+    },
+    createdBy: adminUserName,
   });
 
   return cert;

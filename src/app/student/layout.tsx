@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   User,
 } from "lucide-react";
+import NotificationBell from "@/components/NotificationBell";
 
 const studentNav = [
   { label: "My Dashboard", href: "/student/dashboard", icon: LayoutDashboard },
@@ -206,7 +207,8 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
           </div>
 
           <div className="flex items-center gap-3 text-xs">
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-semibold text-[11px] shadow-2xs">
+            <NotificationBell role="student" accent="teal" />
+            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-semibold text-[11px] shadow-2xs">
               <Sparkles className="w-3 h-3 text-emerald-600" />
               <span>Enrolled Candidate</span>
             </div>

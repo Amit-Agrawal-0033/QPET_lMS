@@ -16,7 +16,9 @@ import {
   Clock,
   IndianRupee,
   Calendar,
+  MessageCircle,
 } from "lucide-react";
+import { buildFeeReminderWhatsAppUrl } from "@/lib/utils/whatsapp";
 
 function FeesContent() {
   const searchParams = useSearchParams();
@@ -296,12 +298,35 @@ function FeesContent() {
                       </span>
 
                       {enr.outstandingBalance > 0 && (
-                        <button
-                          onClick={() => payEnrollmentBalance(enr)}
-                          className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-xs transition-colors"
-                        >
-                          Record Payment
-                        </button>
+                        <>
+                          {(() => {
+                            const waUrl = buildFeeReminderWhatsAppUrl({
+                              mobileNumber: enr.studentId?.mobileNumber,
+                              studentName: enr.studentId?.fullName,
+                              courseName: enr.courseNameSnapshot,
+                              enrollmentNumber: enr.enrollmentNumber,
+                              outstandingBalance: enr.outstandingBalance,
+                            });
+                            return waUrl ? (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Send Free WhatsApp Fee Reminder"
+                                className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl font-bold text-xs shadow-2xs inline-flex items-center gap-1.5 transition-colors"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
+                                <span>WhatsApp</span>
+                              </a>
+                            ) : null;
+                          })()}
+                          <button
+                            onClick={() => payEnrollmentBalance(enr)}
+                            className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-xs transition-colors"
+                          >
+                            Record Payment
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>

@@ -7,6 +7,7 @@ import { Course } from "@/lib/models/Course";
 import { Installment } from "@/lib/models/Installment";
 import { generateEnrollmentNumber } from "@/lib/services/enrollment-number.service";
 import { logAudit } from "@/lib/services/audit.service";
+import { notifyStudentByProfileId } from "@/lib/services/notification.service";
 
 export async function GET(req: NextRequest) {
   const { response } = await requireAdminOrTrainer("viewEnrollments");
@@ -194,6 +195,19 @@ export async function POST(req: NextRequest) {
         courseName: course.title,
         fee: agreedFee,
       },
+    });
+
+    await notifyStudentByProfileId(student._id, {
+      title: `New Course Enrollment: ${course.title}`,
+      message: `You have been enrolled in ${course.title} (${enrollmentNumber}). Net fee: ₹${finalFee.toLocaleString("en-IN")}.`,
+      type: "enrollment",
+      link: "/student/courses",
+      metadata: {
+        enrollmentId: enrollment._id.toString(),
+        enrollmentNumber,
+        courseTitle: course.title,
+      },
+      createdBy: session.name || "Administration",
     });
 
     return NextResponse.json(

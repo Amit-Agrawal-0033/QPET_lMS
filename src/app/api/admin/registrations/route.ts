@@ -9,6 +9,7 @@ import { Installment } from "@/lib/models/Installment";
 import { CourseRequest } from "@/lib/models/CourseRequest";
 import { generateEnrollmentNumber } from "@/lib/services/enrollment-number.service";
 import { logAudit } from "@/lib/services/audit.service";
+import { notifyStudentByProfileId } from "@/lib/services/notification.service";
 import { hashPassword } from "@/lib/auth/session";
 
 export async function GET() {
@@ -102,6 +103,14 @@ export async function PATCH(req: NextRequest) {
           targetType: "CourseRequest",
           targetId: courseReq._id.toString(),
           details: { studentName: student.fullName, courseName: course.title, reason: courseReq.rejectionReason },
+        });
+
+        await notifyStudentByProfileId(student._id, {
+          title: `Course Request Update: ${course.title}`,
+          message: `Your admission request for ${course.title} was not approved. Reason: ${courseReq.rejectionReason}`,
+          type: "enrollment",
+          link: "/student/courses",
+          createdBy: session.name || "Administration",
         });
 
         return NextResponse.json({ success: true, message: "Course request rejected." });
@@ -198,6 +207,19 @@ export async function PATCH(req: NextRequest) {
           discount,
           finalFee,
         },
+      });
+
+      await notifyStudentByProfileId(student._id, {
+        title: `Course Enrolled: ${course.title}`,
+        message: `Your admission for ${course.title} has been approved! Enrollment No: ${enrollmentNumber}. Net payable fee: ₹${finalFee.toLocaleString("en-IN")}.`,
+        type: "enrollment",
+        link: "/student/courses",
+        metadata: {
+          enrollmentId: createdEnrollment._id.toString(),
+          enrollmentNumber,
+          courseTitle: course.title,
+        },
+        createdBy: session.name || "Administration",
       });
 
       return NextResponse.json({
@@ -401,6 +423,22 @@ export async function PATCH(req: NextRequest) {
         credentialsCreated: true,
         enrollmentNumber: createdEnrollment?.enrollmentNumber,
       },
+    });
+
+    await notifyStudentByProfileId(student._id, {
+      title: "Welcome to QPET LMS! Admission Approved",
+      message: createdEnrollment
+        ? `Congratulations ${student.fullName}! Your registration is approved and you are enrolled in ${createdEnrollment.courseNameSnapshot} (${createdEnrollment.enrollmentNumber}).`
+        : `Congratulations ${student.fullName}! Your student portal registration has been approved.`,
+      type: "registration",
+      link: "/student/dashboard",
+      metadata: createdEnrollment
+        ? {
+            enrollmentId: createdEnrollment._id.toString(),
+            enrollmentNumber: createdEnrollment.enrollmentNumber,
+          }
+        : undefined,
+      createdBy: session.name || "Administration",
     });
 
     return NextResponse.json({

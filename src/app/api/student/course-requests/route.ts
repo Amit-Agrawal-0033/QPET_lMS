@@ -6,6 +6,7 @@ import { Enrollment } from "@/lib/models/Enrollment";
 import { Course } from "@/lib/models/Course";
 import { StudentProfile } from "@/lib/models/StudentProfile";
 import { logAudit } from "@/lib/services/audit.service";
+import { notifyAdminsAndTrainers } from "@/lib/services/notification.service";
 
 export async function GET() {
   const { session, response } = await requireStudent();
@@ -101,6 +102,20 @@ export async function POST(req: NextRequest) {
         mobileNumber: student.mobileNumber,
         courseName: course.title,
       },
+    });
+
+    await notifyAdminsAndTrainers({
+      title: "New Multi-Course Admission Request",
+      message: `${student.fullName} requested enrollment for ${course.title}.`,
+      type: "registration",
+      link: "/admin/registrations",
+      requiredPerm: "viewRegistrations",
+      metadata: {
+        requestId: newRequest._id.toString(),
+        studentId: student._id.toString(),
+        courseTitle: course.title,
+      },
+      createdBy: student.fullName,
     });
 
     return NextResponse.json({

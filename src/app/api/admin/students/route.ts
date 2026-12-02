@@ -8,6 +8,7 @@ import { Enrollment } from "@/lib/models/Enrollment";
 import { Installment } from "@/lib/models/Installment";
 import { generateEnrollmentNumber } from "@/lib/services/enrollment-number.service";
 import { logAudit } from "@/lib/services/audit.service";
+import { notifyStudentByProfileId } from "@/lib/services/notification.service";
 import { hashPassword } from "@/lib/auth/session";
 
 export async function GET(req: NextRequest) {
@@ -273,6 +274,22 @@ export async function POST(req: NextRequest) {
         mobileNumber: studentProfile.mobileNumber,
         credentialsCreated: true,
       },
+    });
+
+    await notifyStudentByProfileId(studentProfile._id, {
+      title: "Welcome to QPET LMS!",
+      message: createdEnrollment
+        ? `Your student account is active and you are enrolled in ${createdEnrollment.courseNameSnapshot} (${createdEnrollment.enrollmentNumber}).`
+        : "Your student portal account is now active. Welcome to QPET LMS!",
+      type: createdEnrollment ? "enrollment" : "registration",
+      link: createdEnrollment ? "/student/courses" : "/student/dashboard",
+      metadata: createdEnrollment
+        ? {
+            enrollmentId: createdEnrollment._id.toString(),
+            enrollmentNumber: createdEnrollment.enrollmentNumber,
+          }
+        : undefined,
+      createdBy: session.name || "Administration",
     });
 
     return NextResponse.json(
@@ -571,6 +588,14 @@ export async function PATCH(req: NextRequest) {
           studentName: student.fullName,
           mobileNumber: student.mobileNumber,
         },
+      });
+
+      await notifyStudentByProfileId(student._id, {
+        title: "Account Reactivated",
+        message: `Welcome back ${student.fullName}! Your QPET student account and enrollments have been reactivated.`,
+        type: "system",
+        link: "/student/dashboard",
+        createdBy: session.name || "Administration",
       });
 
       return NextResponse.json({

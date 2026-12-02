@@ -19,6 +19,7 @@ import {
   CreditCard,
   Receipt,
 } from "lucide-react";
+import NotificationBell from "@/components/NotificationBell";
 
 interface NavItem {
   label: string;
@@ -227,20 +228,28 @@ export default function TrainerLayout({ children }: { children: React.ReactNode 
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Mobile Header Bar */}
-        <header className="lg:hidden bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        {/* Top Header Bar */}
+        <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileOpen(true)}
-              className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100"
+              className="lg:hidden p-1.5 rounded-lg text-slate-600 hover:bg-slate-100"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="font-bold text-sm text-slate-900">QPET Faculty Portal</span>
+            <span className="lg:hidden font-bold text-sm text-slate-900">QPET Faculty Portal</span>
+            <div className="text-xs font-medium text-slate-500 hidden lg:flex items-center gap-2">
+              <span className="text-slate-800 font-semibold">QPET LMS</span>
+              <span>/</span>
+              <span>Trainer Faculty Portal</span>
+            </div>
           </div>
-          <span className="text-[10px] font-bold bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full border border-purple-200">
-            TRAINER
-          </span>
+          <div className="flex items-center gap-3">
+            <NotificationBell role="trainer" accent="purple" />
+            <span className="text-[10px] font-bold bg-purple-100 text-purple-700 px-2.5 py-1 rounded-full border border-purple-200">
+              TRAINER
+            </span>
+          </div>
         </header>
 
         {/* Page Content */}

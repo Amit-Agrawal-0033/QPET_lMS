@@ -21,7 +21,9 @@ import {
   Menu,
   X,
   ExternalLink,
+  Megaphone,
 } from "lucide-react";
+import NotificationBell from "@/components/NotificationBell";
 
 interface NavItem {
   label: string;
@@ -41,6 +43,7 @@ const navItems: NavItem[] = [
   { label: "Fees & Payments", href: "/admin/fees", icon: CreditCard, requiredPerm: "viewFees" },
   { label: "Fee Receipts", href: "/admin/receipts", icon: Receipt, requiredPerm: "viewReceipts" },
   { label: "Certificates", href: "/admin/certificates", icon: Award, requiredPerm: "viewCertificates" },
+  { label: "Announcements", href: "/admin/notifications", icon: Megaphone, adminOnly: true },
   { label: "Reports & Export", href: "/admin/reports", icon: FileSpreadsheet, requiredPerm: "viewReports" },
   { label: "Audit Reports", href: "/admin/audit-logs", icon: ShieldAlert, requiredPerm: "viewAuditReports" },
 ];
@@ -263,6 +266,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
 
           <div className="flex items-center gap-3">
+            <NotificationBell role={currentUser?.role || "admin"} accent="blue" />
             <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2.5 py-1 rounded-full">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               <span>System Live</span>

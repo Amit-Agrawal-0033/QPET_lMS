@@ -6,6 +6,7 @@ import { Installment } from "../models/Installment";
 import { StudentProfile } from "../models/StudentProfile";
 import { generateReceiptNumber } from "./enrollment-number.service";
 import { logAudit } from "./audit.service";
+import { notifyStudentByProfileId } from "./notification.service";
 import mongoose from "mongoose";
 
 export interface RecordPaymentInput {
@@ -148,6 +149,26 @@ export async function recordPayment(input: RecordPaymentInput) {
       outstandingBalance: outstandingBalanceAfterThis,
       paymentMethod,
     },
+  });
+
+  // 7. Notify student (in-app + Android API)
+  await notifyStudentByProfileId(student._id as mongoose.Types.ObjectId, {
+    title: `Fee Payment Received: ₹${currentPaymentAmount.toLocaleString("en-IN")}`,
+    message:
+      outstandingBalanceAfterThis <= 0
+        ? `Payment of ₹${currentPaymentAmount.toLocaleString("en-IN")} for ${enrollment.courseNameSnapshot} (${enrollment.enrollmentNumber}) is settled. Receipt ${receiptNumber} is ready to download.`
+        : `Payment of ₹${currentPaymentAmount.toLocaleString("en-IN")} for ${enrollment.courseNameSnapshot} (${enrollment.enrollmentNumber}) received. Receipt ${receiptNumber} ready. Remaining balance: ₹${outstandingBalanceAfterThis.toLocaleString("en-IN")}.`,
+    type: "fee",
+    link: "/student/receipts",
+    metadata: {
+      receiptId: feeReceipt._id.toString(),
+      receiptNumber,
+      enrollmentId: enrollment._id.toString(),
+      enrollmentNumber: enrollment.enrollmentNumber,
+      amount: currentPaymentAmount,
+      outstandingBalance: outstandingBalanceAfterThis,
+    },
+    createdBy: adminUserName,
   });
 
   return {

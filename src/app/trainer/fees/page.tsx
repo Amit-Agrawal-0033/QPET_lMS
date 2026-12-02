@@ -20,7 +20,9 @@ import {
   ShieldCheck,
   User,
   Phone,
+  MessageCircle,
 } from "lucide-react";
+import { buildFeeReminderWhatsAppUrl } from "@/lib/utils/whatsapp";
 
 function TrainerFeesContent() {
   const searchParams = useSearchParams();
@@ -399,6 +401,28 @@ function TrainerFeesContent() {
                       >
                         {enr.paymentStatus ? enr.paymentStatus.replace("_", " ") : "unpaid"}
                       </span>
+
+                      {enr.outstandingBalance > 0 && (() => {
+                        const waUrl = buildFeeReminderWhatsAppUrl({
+                          mobileNumber: enr.studentId?.mobileNumber,
+                          studentName: enr.studentId?.fullName,
+                          courseName: enr.courseNameSnapshot,
+                          enrollmentNumber: enr.enrollmentNumber,
+                          outstandingBalance: enr.outstandingBalance,
+                        });
+                        return waUrl ? (
+                          <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Send Free WhatsApp Fee Reminder"
+                            className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl font-bold text-xs shadow-2xs inline-flex items-center gap-1.5 transition-colors"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>WhatsApp</span>
+                          </a>
+                        ) : null;
+                      })()}
 
                       {canCollectFees && enr.outstandingBalance > 0 && (
                         <button
