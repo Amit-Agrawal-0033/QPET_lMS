@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
         { $sort: { createdAt: -1 } },
         { $limit: 30 },
       ]),
-      Course.find({ status: "active" })
+      Course.find({ isActive: true })
         .select("_id title code")
         .sort({ title: 1 })
         .lean(),
