@@ -14,7 +14,9 @@ import {
   X,
   CreditCard,
   ShieldCheck,
+  Filter,
 } from "lucide-react";
+import PaginationBar from "@/components/PaginationBar";
 
 export default function TrainerEnrollmentsPage() {
   const [enrollments, setEnrollments] = useState<any[]>([]);
@@ -22,7 +24,12 @@ export default function TrainerEnrollmentsPage() {
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [error, setError] = useState<string | null>(null);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
 
   // Trainer Auth & Permissions
   const [currentUser, setCurrentUser] = useState<{
@@ -57,9 +64,12 @@ export default function TrainerEnrollmentsPage() {
         }
       })
       .catch(() => {});
-    fetchEnrollments();
     fetchDropdowns();
   }, []);
+
+  useEffect(() => {
+    fetchEnrollments();
+  }, [statusFilter, paymentStatusFilter]);
 
   const canCreateEnrollments =
     currentUser?.role === "admin" ||
@@ -70,7 +80,11 @@ export default function TrainerEnrollmentsPage() {
     try {
       setLoading(true);
       setError(null);
-      const res = await fetch("/api/admin/enrollments");
+      const params = new URLSearchParams();
+      if (statusFilter) params.set("status", statusFilter);
+      if (paymentStatusFilter) params.set("paymentStatus", paymentStatusFilter);
+      const qs = params.toString();
+      const res = await fetch(`/api/admin/enrollments${qs ? `?${qs}` : ""}`);
       const json = await res.json();
       if (res.ok && json.success) {
         setEnrollments(json.enrollments || []);
@@ -169,7 +183,7 @@ export default function TrainerEnrollmentsPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        if (data.isDuplicate) {
+        if (data.duplicateDetected || data.isDuplicate) {
           setDuplicateWarning(data.error);
         } else {
           setModalError(data.error || "Failed to create enrollment.");
@@ -177,6 +191,13 @@ export default function TrainerEnrollmentsPage() {
         setSaving(false);
         return;
       }
+
+      const createdNumber = data.enrollment?.enrollmentNumber;
+      setSuccessBanner(
+        createdNumber
+          ? `Enrollment created successfully: ${createdNumber}`
+          : "Enrollment created successfully."
+      );
 
       setIsModalOpen(false);
       setSaving(false);
@@ -208,25 +229,62 @@ export default function TrainerEnrollmentsPage() {
               Faculty Portal
             </span>
           </div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-1">
-            Batch Enrollments
-          </h1>
+          <div className="flex items-center gap-3 mt-1">
+            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+              Batch Enrollments
+            </h1>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200/80">
+              {filtered.length} Shown
+            </span>
+          </div>
           <p className="text-xs text-slate-500 mt-0.5">
             Student course batch assignments and active training rosters
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="relative w-full sm:w-64">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-wrap">
+          <div className="relative w-full sm:w-56">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search enrollment or student..."
               className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all shadow-xs"
             />
           </div>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 shadow-xs"
+          >
+            <option value="">All Status</option>
+            <option value="active">Active</option>
+            <option value="completed">Completed</option>
+            <option value="dropped">Dropped</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+
+          <select
+            value={paymentStatusFilter}
+            onChange={(e) => {
+              setPaymentStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 shadow-xs"
+          >
+            <option value="">All Payment Status</option>
+            <option value="paid">Fully Paid</option>
+            <option value="partially_paid">Partially Paid</option>
+            <option value="unpaid">Unpaid</option>
+          </select>
 
           {canCreateEnrollments && (
             <button
@@ -239,6 +297,22 @@ export default function TrainerEnrollmentsPage() {
           )}
         </div>
       </div>
+
+      {/* Dismissible Success Banner */}
+      {successBanner && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span className="font-medium">{successBanner}</span>
+          </div>
+          <button
+            onClick={() => setSuccessBanner(null)}
+            className="text-emerald-500 hover:text-emerald-700 p-1 rounded-lg hover:bg-emerald-100/60 transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
@@ -260,8 +334,9 @@ export default function TrainerEnrollmentsPage() {
           <p className="text-xs text-slate-500">No student enrollments found.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((en) => (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filtered.slice((page - 1) * pageSize, page * pageSize).map((en) => (
             <div
               key={en._id}
               className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
@@ -313,13 +388,24 @@ export default function TrainerEnrollmentsPage() {
               </div>
             </div>
           ))}
+          </div>
+          <div className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-xs">
+            <PaginationBar
+              totalItems={filtered.length}
+              currentPage={page}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              accent="purple"
+            />
+          </div>
         </div>
       )}
 
       {/* ENROLL MODAL */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200/80 shadow-2xl p-6 sm:p-7 my-8 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200/80 shadow-2xl p-6 sm:p-7 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-200/60">
@@ -477,6 +563,12 @@ export default function TrainerEnrollmentsPage() {
                         <div className="flex justify-between items-center text-emerald-700">
                           <span>Discount / Concession:</span>
                           <span className="font-bold">- ₹{discF.toLocaleString("en-IN")}</span>
+                        </div>
+                      )}
+                      {discF > baseF && (
+                        <div className="flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50/80 px-2.5 py-1.5 rounded-lg border border-amber-200/80">
+                          <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span>Discount exceeds the agreed course fee (Net fee is ₹0).</span>
                         </div>
                       )}
                       <div className="flex justify-between items-center pt-1 border-t border-purple-200/80 font-bold">

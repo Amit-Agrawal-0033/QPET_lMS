@@ -24,6 +24,7 @@ import {
   Sparkles,
   Info,
 } from "lucide-react";
+import PaginationBar from "@/components/PaginationBar";
 
 export default function AdminStudentsPage() {
   const [students, setStudents] = useState<any[]>([]);
@@ -31,6 +32,8 @@ export default function AdminStudentsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("approved"); // default to active/approved
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
 
   // Modals state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -92,6 +95,7 @@ export default function AdminStudentsPage() {
     }
 
     const timer = setTimeout(() => {
+      setPage(1);
       fetchStudents();
     }, 400);
 
@@ -478,7 +482,7 @@ export default function AdminStudentsPage() {
                   </td>
                 </tr>
               ) : students.length > 0 ? (
-                students.map((st) => (
+                students.slice((page - 1) * pageSize, page * pageSize).map((st) => (
                   <tr key={st._id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
@@ -609,6 +613,14 @@ export default function AdminStudentsPage() {
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          totalItems={students.length}
+          currentPage={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          accent="blue"
+        />
       </div>
 
       {/* Edit Student Details Modal */}

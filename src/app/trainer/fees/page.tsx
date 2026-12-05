@@ -22,7 +22,9 @@ import {
   Phone,
   MessageCircle,
 } from "lucide-react";
-import { buildFeeReminderWhatsAppUrl } from "@/lib/utils/whatsapp";
+import { buildFeeReminderWhatsAppUrl, buildReceiptShareWhatsAppUrl } from "@/lib/utils/whatsapp";
+import { getInstallmentTiming } from "@/lib/utils/emi";
+import PaginationBar from "@/components/PaginationBar";
 
 function TrainerFeesContent() {
   const searchParams = useSearchParams();
@@ -34,6 +36,9 @@ function TrainerFeesContent() {
   const [activeTab, setActiveTab] = useState<"passbook" | "installments" | "payments">("passbook");
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
 
   // Current Trainer Auth & Permissions
   const [currentUser, setCurrentUser] = useState<{
@@ -199,12 +204,17 @@ function TrainerFeesContent() {
 
   // Filtered Installments
   const filteredInstallments = installments.filter((inst) => {
+    const timing = getInstallmentTiming(inst);
+    if (overdueOnly && !timing.isOverdue) return false;
     if (!searchTerm) return true;
     const term = searchTerm.toLowerCase();
     const studentName = inst.studentId?.fullName?.toLowerCase() || "";
     const enrNum = inst.enrollmentId?.enrollmentNumber?.toLowerCase() || "";
-    return studentName.includes(term) || enrNum.includes(term);
+    const mobile = inst.studentId?.mobileNumber?.toLowerCase() || "";
+    return studentName.includes(term) || enrNum.includes(term) || mobile.includes(term);
   });
+
+  const overdueEmiCount = installments.filter((i) => getInstallmentTiming(i).isOverdue).length;
 
   const totalCollectedAmount = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
   const totalOutstandingAmount = enrollments.reduce((sum, e) => sum + (e.outstandingBalance || 0), 0);
@@ -289,8 +299,11 @@ function TrainerFeesContent() {
       {/* Controls Bar: Segmented Tabs */}
       <div className="flex border-b border-slate-200 gap-4 sm:gap-8 text-xs font-semibold overflow-x-auto">
         <button
-          onClick={() => setActiveTab("passbook")}
-          className={`pb-3.5 transition-all flex items-center gap-2 text-xs shrink-0 ${
+          onClick={() => {
+            setActiveTab("passbook");
+            setPage(1);
+          }}
+          className={`pb-3.5 transition-all flex items-center gap-2 text-xs shrink-0 cursor-pointer ${
             activeTab === "passbook"
               ? "text-purple-600 border-b-2 border-purple-600 font-bold"
               : "text-slate-500 hover:text-slate-800"
@@ -301,8 +314,11 @@ function TrainerFeesContent() {
         </button>
 
         <button
-          onClick={() => setActiveTab("installments")}
-          className={`pb-3.5 transition-all flex items-center gap-2 text-xs shrink-0 ${
+          onClick={() => {
+            setActiveTab("installments");
+            setPage(1);
+          }}
+          className={`pb-3.5 transition-all flex items-center gap-2 text-xs shrink-0 cursor-pointer ${
             activeTab === "installments"
               ? "text-purple-600 border-b-2 border-purple-600 font-bold"
               : "text-slate-500 hover:text-slate-800"
@@ -310,11 +326,19 @@ function TrainerFeesContent() {
         >
           <Clock className="w-4 h-4" />
           <span>All Installment Schedules ({installments.length})</span>
+          {overdueEmiCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200">
+              {overdueEmiCount} Overdue
+            </span>
+          )}
         </button>
 
         <button
-          onClick={() => setActiveTab("payments")}
-          className={`pb-3.5 transition-all flex items-center gap-2 text-xs shrink-0 ${
+          onClick={() => {
+            setActiveTab("payments");
+            setPage(1);
+          }}
+          className={`pb-3.5 transition-all flex items-center gap-2 text-xs shrink-0 cursor-pointer ${
             activeTab === "payments"
               ? "text-purple-600 border-b-2 border-purple-600 font-bold"
               : "text-slate-500 hover:text-slate-800"
@@ -325,20 +349,43 @@ function TrainerFeesContent() {
         </button>
       </div>
 
+      {/* Unified Instant Auto-Search + Overdue Filter */}
+      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Auto-search by student name, mobile, receipt #, course, or enrollment number..."
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500 shadow-xs"
+          />
+        </div>
+        {activeTab === "installments" && (
+          <button
+            type="button"
+            onClick={() => {
+              setOverdueOnly((v) => !v);
+              setPage(1);
+            }}
+            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer ${
+              overdueOnly
+                ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                : "bg-white text-rose-700 border-rose-200 hover:bg-rose-50"
+            }`}
+          >
+            <AlertCircle className="w-3.5 h-3.5" />
+            <span>{overdueOnly ? "Showing Overdue Only" : "Filter Overdue EMIs"}</span>
+          </button>
+        )}
+      </div>
+
       {/* Tab 1: Course EMI Passbooks */}
       {activeTab === "passbook" && (
         <div className="space-y-4">
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by student name, mobile, course, or enrollment number..."
-              className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500 shadow-xs"
-            />
-          </div>
-
           {(() => {
             const q = searchTerm.toLowerCase().trim();
             const filteredEnrollments = enrollments.filter((e) => {
@@ -360,7 +407,14 @@ function TrainerFeesContent() {
               );
             }
 
-            return filteredEnrollments.map((enr) => {
+            const paginatedEnrollments = filteredEnrollments.slice(
+              (page - 1) * pageSize,
+              page * pageSize
+            );
+
+            return (
+              <>
+                {paginatedEnrollments.map((enr) => {
               const enrInsts = installments
                 .filter((i) => (i.enrollmentId?._id || i.enrollmentId) === enr._id)
                 .sort((a, b) => (a.installmentNumber || 0) - (b.installmentNumber || 0));
@@ -491,8 +545,29 @@ function TrainerFeesContent() {
                             </td>
                           </tr>
                         ) : (
-                          enrInsts.map((inst) => (
-                            <tr key={inst._id} className="hover:bg-slate-50/50 transition-colors">
+                          enrInsts.map((inst) => {
+                            const timing = getInstallmentTiming({ ...inst, enrollmentId: enr });
+                            const waInstUrl =
+                              !timing.isPaid && timing.dueAmount > 0
+                                ? buildFeeReminderWhatsAppUrl({
+                                    mobileNumber: enr.studentId?.mobileNumber,
+                                    studentName: enr.studentId?.fullName,
+                                    courseName: enr.courseNameSnapshot,
+                                    enrollmentNumber: enr.enrollmentNumber,
+                                    outstandingBalance: timing.dueAmount,
+                                    installmentNumber: inst.installmentNumber,
+                                    dueDate: inst.dueDate,
+                                  })
+                                : null;
+                            return (
+                            <tr
+                              key={inst._id}
+                              className={
+                                timing.isOverdue
+                                  ? "bg-rose-50/70 hover:bg-rose-50 transition-colors"
+                                  : "hover:bg-slate-50/50 transition-colors"
+                              }
+                            >
                               <td className="py-2.5 px-3 font-bold text-slate-900">
                                 EMI {inst.installmentNumber}
                               </td>
@@ -503,23 +578,32 @@ function TrainerFeesContent() {
                                 ₹{(inst.paidAmount || 0).toLocaleString("en-IN")}
                               </td>
                               <td className="py-2.5 px-3 text-slate-600">
-                                {new Date(inst.dueDate).toLocaleDateString("en-IN", {
-                                  day: "numeric",
-                                  month: "short",
-                                  year: "numeric",
-                                })}
+                                <span>
+                                  {new Date(inst.dueDate).toLocaleDateString("en-IN", {
+                                    day: "numeric",
+                                    month: "short",
+                                    year: "numeric",
+                                  })}
+                                </span>
+                                {timing.isOverdue && (
+                                  <span className="ml-1.5 inline-flex px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">
+                                    {timing.overdueDays}d overdue
+                                  </span>
+                                )}
                               </td>
                               <td className="py-2.5 px-3">
                                 <span
                                   className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                                    inst.status === "paid"
+                                    timing.isPaid
                                       ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                      : timing.isOverdue
+                                      ? "bg-rose-100 text-rose-700 border border-rose-300"
                                       : inst.status === "partially_paid"
                                       ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                      : "bg-rose-50 text-rose-700 border border-rose-200"
+                                      : "bg-slate-100 text-slate-700 border border-slate-200"
                                   }`}
                                 >
-                                  {inst.status}
+                                  {timing.isOverdue ? "OVERDUE" : inst.status}
                                 </span>
                               </td>
                               <td className="py-2.5 px-3 text-slate-500">
@@ -532,37 +616,70 @@ function TrainerFeesContent() {
                                   : "—"}
                               </td>
                               <td className="py-2.5 px-3 text-right">
-                                {inst.status === "paid" ? (
+                                {timing.isPaid ? (
                                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600">
                                     <CheckCircle2 className="w-3.5 h-3.5" />
                                     <span>Settled</span>
                                   </span>
-                                ) : canCollectFees ? (
-                                  <button
-                                    onClick={() => paySpecificInstallment(inst)}
-                                    className="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
-                                  >
-                                    Pay EMI {inst.installmentNumber} (₹{(inst.amount - (inst.paidAmount || 0)).toLocaleString("en-IN")})
-                                  </button>
                                 ) : (
-                                  <span className="text-[11px] text-slate-400 italic">Pending</span>
+                                  <div className="inline-flex items-center gap-1.5">
+                                    {waInstUrl && (
+                                      <a
+                                        href={waInstUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title="Send EMI WhatsApp Reminder"
+                                        className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg transition-colors"
+                                      >
+                                        <MessageCircle className="w-3.5 h-3.5" />
+                                      </a>
+                                    )}
+                                    {canCollectFees ? (
+                                      <button
+                                        onClick={() => paySpecificInstallment(inst)}
+                                        className="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
+                                      >
+                                        Pay EMI {inst.installmentNumber} (₹{timing.dueAmount.toLocaleString("en-IN")})
+                                      </button>
+                                    ) : (
+                                      <span className="text-[11px] text-slate-400 italic">Pending</span>
+                                    )}
+                                  </div>
                                 )}
                               </td>
                             </tr>
-                          ))
+                          );
+                          })
                         )}
                       </tbody>
                     </table>
                   </div>
                 </div>
               );
-            });
+            })}
+                <div className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-xs">
+                  <PaginationBar
+                    totalItems={filteredEnrollments.length}
+                    currentPage={page}
+                    pageSize={pageSize}
+                    onPageChange={setPage}
+                    onPageSizeChange={setPageSize}
+                    accent="purple"
+                  />
+                </div>
+              </>
+            );
           })()}
         </div>
       )}
 
       {/* Tab 2: Installments Table */}
-      {activeTab === "installments" && (
+      {activeTab === "installments" && (() => {
+        const paginatedInstallments = filteredInstallments.slice(
+          (page - 1) * pageSize,
+          page * pageSize
+        );
+        return (
         <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-900">Student Installment Schedules</h3>
@@ -585,15 +702,36 @@ function TrainerFeesContent() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {filteredInstallments.length === 0 ? (
+                {paginatedInstallments.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-slate-400">
                       No installment schedules found.
                     </td>
                   </tr>
                 ) : (
-                  filteredInstallments.map((inst) => (
-                    <tr key={inst._id} className="hover:bg-slate-50/60 transition-colors">
+                  paginatedInstallments.map((inst) => {
+                    const timing = getInstallmentTiming(inst);
+                    const waInstUrl =
+                      !timing.isPaid && timing.dueAmount > 0
+                        ? buildFeeReminderWhatsAppUrl({
+                            mobileNumber: inst.studentId?.mobileNumber,
+                            studentName: inst.studentId?.fullName,
+                            courseName: inst.enrollmentId?.courseNameSnapshot,
+                            enrollmentNumber: inst.enrollmentId?.enrollmentNumber,
+                            outstandingBalance: timing.dueAmount,
+                            installmentNumber: inst.installmentNumber,
+                            dueDate: inst.dueDate,
+                          })
+                        : null;
+                    return (
+                    <tr
+                      key={inst._id}
+                      className={
+                        timing.isOverdue
+                          ? "bg-rose-50/70 hover:bg-rose-50 transition-colors"
+                          : "hover:bg-slate-50/60 transition-colors"
+                      }
+                    >
                       <td className="py-3 px-4">
                         <div className="font-bold text-slate-900">
                           {inst.studentId?.fullName || "Student"}
@@ -612,46 +750,85 @@ function TrainerFeesContent() {
                         ₹{inst.amount.toLocaleString("en-IN")}
                       </td>
                       <td className="py-3 px-4 text-slate-600">
-                        {new Date(inst.dueDate).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        <span>
+                          {new Date(inst.dueDate).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </span>
+                        {timing.isOverdue && (
+                          <span className="ml-1.5 inline-flex px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">
+                            {timing.overdueDays}d overdue
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-4">
                         <span
-                          className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                            inst.status === "paid"
+                          className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                            timing.isPaid
                               ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : timing.isOverdue
+                              ? "bg-rose-100 text-rose-700 border-rose-300"
                               : inst.status === "partially_paid"
-                              ? "bg-amber-50 text-amber-700 border border-amber-200"
-                              : "bg-rose-50 text-rose-700 border border-rose-200"
+                              ? "bg-amber-50 text-amber-700 border-amber-200"
+                              : "bg-slate-100 text-slate-700 border-slate-200"
                           }`}
                         >
-                          {inst.status}
+                          {timing.isOverdue ? "OVERDUE" : inst.status}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        {inst.status !== "paid" && canCollectFees && (
-                          <button
-                            onClick={() => paySpecificInstallment(inst)}
-                            className="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer"
-                          >
-                            Collect
-                          </button>
+                        {!timing.isPaid && (
+                          <div className="inline-flex items-center gap-1.5">
+                            {waInstUrl && (
+                              <a
+                                href={waInstUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Send EMI WhatsApp Reminder"
+                                className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg transition-colors"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                            {canCollectFees && (
+                              <button
+                                onClick={() => paySpecificInstallment(inst)}
+                                className="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                              >
+                                Collect
+                              </button>
+                            )}
+                          </div>
                         )}
                       </td>
                     </tr>
-                  ))
+                  );
+                  })
                 )}
               </tbody>
             </table>
           </div>
+          <PaginationBar
+            totalItems={filteredInstallments.length}
+            currentPage={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            accent="purple"
+          />
         </div>
-      )}
+        );
+      })()}
 
       {/* Tab 3: Payments List */}
-      {activeTab === "payments" && (
+      {activeTab === "payments" && (() => {
+        const paginatedPayments = filteredPayments.slice(
+          (page - 1) * pageSize,
+          page * pageSize
+        );
+        return (
         <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-900">Recorded Receipts & Transactions</h3>
@@ -674,14 +851,14 @@ function TrainerFeesContent() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {filteredPayments.length === 0 ? (
+                {paginatedPayments.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-slate-400">
                       No payment transactions found.
                     </td>
                   </tr>
                 ) : (
-                  filteredPayments.map((p) => (
+                  paginatedPayments.map((p) => (
                     <tr key={p._id} className="hover:bg-slate-50/60 transition-colors">
                       <td className="py-3 px-4 font-mono font-bold text-purple-700">
                         {p.receiptNumber}
@@ -714,15 +891,41 @@ function TrainerFeesContent() {
                       </td>
                       <td className="py-3 px-4 text-right">
                         {p.receiptId?._id || p.receiptId ? (
-                          <a
-                            href={`/api/pdf/receipt/${p.receiptId?._id || p.receiptId}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-50 text-purple-700 border border-purple-200/80 rounded-lg hover:bg-purple-100 text-xs font-bold transition-colors"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>PDF</span>
-                          </a>
+                          <div className="flex items-center justify-end gap-2">
+                            {(() => {
+                              const waUrl = buildReceiptShareWhatsAppUrl({
+                                mobileNumber: p.studentId?.mobileNumber,
+                                studentName: p.studentId?.fullName,
+                                courseName: p.enrollmentId?.courseNameSnapshot,
+                                enrollmentNumber: p.enrollmentId?.enrollmentNumber,
+                                receiptNumber: p.receiptNumber || p.receiptId?.receiptNumber,
+                                amountPaid: p.amount,
+                                outstandingBalance: p.enrollmentId?.outstandingBalance,
+                                paymentMethod: p.paymentMethod,
+                              });
+                              return waUrl ? (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Share Receipt on WhatsApp"
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded-lg hover:bg-emerald-100 text-xs font-bold transition-colors"
+                                >
+                                  <MessageCircle className="w-3.5 h-3.5" />
+                                  <span>WhatsApp</span>
+                                </a>
+                              ) : null;
+                            })()}
+                            <a
+                              href={`/api/pdf/receipt/${p.receiptId?._id || p.receiptId}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-50 text-purple-700 border border-purple-200/80 rounded-lg hover:bg-purple-100 text-xs font-bold transition-colors"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>PDF</span>
+                            </a>
+                          </div>
                         ) : (
                           <span className="text-slate-400 text-xs italic">Processing</span>
                         )}
@@ -733,8 +936,17 @@ function TrainerFeesContent() {
               </tbody>
             </table>
           </div>
+          <PaginationBar
+            totalItems={filteredPayments.length}
+            currentPage={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            accent="purple"
+          />
         </div>
-      )}
+        );
+      })()}
 
       {/* RECORD PAYMENT MODAL */}
       {isModalOpen && (
@@ -779,12 +991,38 @@ function TrainerFeesContent() {
                   </strong>
                 </p>
 
-                <div className="pt-3 flex gap-3">
+                <div className="pt-3 flex flex-wrap gap-2.5 justify-center">
+                  {(() => {
+                    const matchedEnr = enrollments.find(
+                      (x) => x._id === (newReceiptResult.enrollment?._id || formData.enrollmentId)
+                    );
+                    const waUrl = buildReceiptShareWhatsAppUrl({
+                      mobileNumber: matchedEnr?.studentId?.mobileNumber,
+                      studentName: newReceiptResult.receipt?.studentName || matchedEnr?.studentId?.fullName,
+                      courseName: newReceiptResult.receipt?.courseName || newReceiptResult.enrollment?.courseNameSnapshot,
+                      enrollmentNumber: newReceiptResult.receipt?.enrollmentNumber || newReceiptResult.enrollment?.enrollmentNumber,
+                      receiptNumber: newReceiptResult.receipt?.receiptNumber,
+                      amountPaid: newReceiptResult.receipt?.currentPaymentAmount || Number(formData.amount),
+                      outstandingBalance: newReceiptResult.enrollment?.outstandingBalance,
+                      paymentMethod: newReceiptResult.receipt?.paymentMethod || formData.paymentMethod,
+                    });
+                    return waUrl ? (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        <span>Share on WhatsApp</span>
+                      </a>
+                    ) : null;
+                  })()}
                   <a
                     href={`/api/pdf/receipt/${newReceiptResult.receipt?._id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
+                    className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
                   >
                     <Download className="w-4 h-4" />
                     <span>Download Receipt (PDF)</span>

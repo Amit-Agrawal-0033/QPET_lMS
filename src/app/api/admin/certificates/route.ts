@@ -25,6 +25,7 @@ export async function GET(req: NextRequest) {
     }
 
     const certificates = await Certificate.find(filter)
+      .populate("studentId", "mobileNumber")
       .sort({ issueDate: -1 })
       .lean();
 

@@ -18,7 +18,9 @@ import {
   Calendar,
   MessageCircle,
 } from "lucide-react";
-import { buildFeeReminderWhatsAppUrl } from "@/lib/utils/whatsapp";
+import { buildFeeReminderWhatsAppUrl, buildReceiptShareWhatsAppUrl } from "@/lib/utils/whatsapp";
+import { getInstallmentTiming } from "@/lib/utils/emi";
+import PaginationBar from "@/components/PaginationBar";
 
 function FeesContent() {
   const searchParams = useSearchParams();
@@ -29,6 +31,9 @@ function FeesContent() {
   const [installments, setInstallments] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<"passbook" | "payments" | "installments">("passbook");
   const [searchQuery, setSearchQuery] = useState("");
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [loading, setLoading] = useState(true);
 
   // Modal
@@ -184,8 +189,11 @@ function FeesContent() {
       {/* Segmented Tab Controls */}
       <div className="flex border-b border-slate-200 gap-4 sm:gap-8 text-xs font-semibold overflow-x-auto">
         <button
-          onClick={() => setActiveTab("passbook")}
-          className={`pb-3.5 transition-all flex items-center gap-2 text-xs shrink-0 ${
+          onClick={() => {
+            setActiveTab("passbook");
+            setPage(1);
+          }}
+          className={`pb-3.5 transition-all flex items-center gap-2 text-xs shrink-0 cursor-pointer ${
             activeTab === "passbook"
               ? "text-blue-600 border-b-2 border-blue-600 font-bold"
               : "text-slate-500 hover:text-slate-800"
@@ -196,8 +204,11 @@ function FeesContent() {
         </button>
 
         <button
-          onClick={() => setActiveTab("installments")}
-          className={`pb-3.5 transition-all flex items-center gap-2 text-xs shrink-0 ${
+          onClick={() => {
+            setActiveTab("installments");
+            setPage(1);
+          }}
+          className={`pb-3.5 transition-all flex items-center gap-2 text-xs shrink-0 cursor-pointer ${
             activeTab === "installments"
               ? "text-blue-600 border-b-2 border-blue-600 font-bold"
               : "text-slate-500 hover:text-slate-800"
@@ -205,11 +216,22 @@ function FeesContent() {
         >
           <Clock className="w-4 h-4" />
           <span>All Installment Schedules ({installments.length})</span>
+          {(() => {
+            const overdueCnt = installments.filter((i) => getInstallmentTiming(i).isOverdue).length;
+            return overdueCnt > 0 ? (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200">
+                {overdueCnt} Overdue
+              </span>
+            ) : null;
+          })()}
         </button>
 
         <button
-          onClick={() => setActiveTab("payments")}
-          className={`pb-3.5 transition-all flex items-center gap-2 text-xs shrink-0 ${
+          onClick={() => {
+            setActiveTab("payments");
+            setPage(1);
+          }}
+          className={`pb-3.5 transition-all flex items-center gap-2 text-xs shrink-0 cursor-pointer ${
             activeTab === "payments"
               ? "text-blue-600 border-b-2 border-blue-600 font-bold"
               : "text-slate-500 hover:text-slate-800"
@@ -220,20 +242,43 @@ function FeesContent() {
         </button>
       </div>
 
+      {/* Unified Instant Auto-Search + Overdue Filter */}
+      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Auto-search by student name, mobile, receipt #, course, or enrollment number..."
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs"
+          />
+        </div>
+        {activeTab === "installments" && (
+          <button
+            type="button"
+            onClick={() => {
+              setOverdueOnly((v) => !v);
+              setPage(1);
+            }}
+            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer ${
+              overdueOnly
+                ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                : "bg-white text-rose-700 border-rose-200 hover:bg-rose-50"
+            }`}
+          >
+            <AlertCircle className="w-3.5 h-3.5" />
+            <span>{overdueOnly ? "Showing Overdue Only" : "Filter Overdue EMIs"}</span>
+          </button>
+        )}
+      </div>
+
       {/* Tab: Course EMI Passbooks */}
       {activeTab === "passbook" && (
         <div className="space-y-4">
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by student name, mobile, course, or enrollment number..."
-              className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs"
-            />
-          </div>
-
           {(() => {
             const q = searchQuery.toLowerCase().trim();
             const filteredEnrollments = enrollments.filter((e) => {
@@ -255,7 +300,14 @@ function FeesContent() {
               );
             }
 
-            return filteredEnrollments.map((enr) => {
+            const paginatedEnrollments = filteredEnrollments.slice(
+              (page - 1) * pageSize,
+              page * pageSize
+            );
+
+            return (
+              <>
+                {paginatedEnrollments.map((enr) => {
               const enrInsts = installments
                 .filter((i) => (i.enrollmentId?._id || i.enrollmentId) === enr._id)
                 .sort((a, b) => (a.installmentNumber || 0) - (b.installmentNumber || 0));
@@ -382,10 +434,30 @@ function FeesContent() {
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {enrInsts.map((inst) => {
-                            const isPaid = inst.status === "paid";
-                            const dueAmount = (inst.amount || 0) - (inst.paidAmount || 0);
+                            const timing = getInstallmentTiming({ ...inst, enrollmentId: enr });
+                            const isPaid = timing.isPaid;
+                            const dueAmount = timing.dueAmount;
+                            const waInstUrl =
+                              !isPaid && dueAmount > 0
+                                ? buildFeeReminderWhatsAppUrl({
+                                    mobileNumber: enr.studentId?.mobileNumber,
+                                    studentName: enr.studentId?.fullName,
+                                    courseName: enr.courseNameSnapshot,
+                                    enrollmentNumber: enr.enrollmentNumber,
+                                    outstandingBalance: dueAmount,
+                                    installmentNumber: inst.installmentNumber,
+                                    dueDate: inst.dueDate,
+                                  })
+                                : null;
                             return (
-                              <tr key={inst._id} className="hover:bg-slate-50/60 transition-colors">
+                              <tr
+                                key={inst._id}
+                                className={
+                                  timing.isOverdue
+                                    ? "bg-rose-50/70 hover:bg-rose-50 transition-colors"
+                                    : "hover:bg-slate-50/60 transition-colors"
+                                }
+                              >
                                 <td className="py-2.5 px-3 font-bold text-slate-800">
                                   EMI {inst.installmentNumber}
                                 </td>
@@ -396,23 +468,32 @@ function FeesContent() {
                                   ₹{(inst.paidAmount || 0).toLocaleString("en-IN")}
                                 </td>
                                 <td className="py-2.5 px-3 text-slate-600">
-                                  {new Date(inst.dueDate).toLocaleDateString("en-IN", {
-                                    day: "numeric",
-                                    month: "short",
-                                    year: "numeric",
-                                  })}
+                                  <span>
+                                    {new Date(inst.dueDate).toLocaleDateString("en-IN", {
+                                      day: "numeric",
+                                      month: "short",
+                                      year: "numeric",
+                                    })}
+                                  </span>
+                                  {timing.isOverdue && (
+                                    <span className="ml-1.5 inline-flex px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">
+                                      {timing.overdueDays}d overdue
+                                    </span>
+                                  )}
                                 </td>
                                 <td className="py-2.5 px-3">
                                   <span
                                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
                                       isPaid
                                         ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                        : timing.isOverdue
+                                        ? "bg-rose-100 text-rose-700 border-rose-300"
                                         : inst.status === "partially_paid"
                                         ? "bg-amber-50 text-amber-700 border-amber-200"
-                                        : "bg-rose-50 text-rose-700 border-rose-200"
+                                        : "bg-slate-100 text-slate-700 border-slate-200"
                                     }`}
                                   >
-                                    {inst.status}
+                                    {timing.isOverdue ? "OVERDUE" : inst.status}
                                   </span>
                                 </td>
                                 <td className="py-2.5 px-3 text-slate-500">
@@ -431,13 +512,26 @@ function FeesContent() {
                                       Settled
                                     </span>
                                   ) : (
-                                    <button
-                                      onClick={() => paySpecificInstallment(inst)}
-                                      className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-[11px] shadow-xs inline-flex items-center gap-1 transition-colors"
-                                    >
-                                      <CreditCard className="w-3 h-3" />
-                                      <span>Pay EMI {inst.installmentNumber} (₹{dueAmount.toLocaleString("en-IN")})</span>
-                                    </button>
+                                    <div className="inline-flex items-center gap-1.5">
+                                      {waInstUrl && (
+                                        <a
+                                          href={waInstUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          title="Send EMI WhatsApp Reminder"
+                                          className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg transition-colors"
+                                        >
+                                          <MessageCircle className="w-3.5 h-3.5" />
+                                        </a>
+                                      )}
+                                      <button
+                                        onClick={() => paySpecificInstallment(inst)}
+                                        className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-[11px] shadow-xs inline-flex items-center gap-1 transition-colors"
+                                      >
+                                        <CreditCard className="w-3 h-3" />
+                                        <span>Pay EMI {inst.installmentNumber} (₹{dueAmount.toLocaleString("en-IN")})</span>
+                                      </button>
+                                    </div>
                                   )}
                                 </td>
                               </tr>
@@ -453,13 +547,40 @@ function FeesContent() {
                   )}
                 </div>
               );
-            });
+            })}
+                <div className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-xs">
+                  <PaginationBar
+                    totalItems={filteredEnrollments.length}
+                    currentPage={page}
+                    pageSize={pageSize}
+                    onPageChange={setPage}
+                    onPageSizeChange={setPageSize}
+                    accent="blue"
+                  />
+                </div>
+              </>
+            );
           })()}
         </div>
       )}
 
       {/* Tab: Payments List */}
-      {activeTab === "payments" && (
+      {activeTab === "payments" && (() => {
+        const q = searchQuery.toLowerCase().trim();
+        const filteredPayments = payments.filter((p) => {
+          if (!q) return true;
+          return (
+            (p.receiptNumber || "").toLowerCase().includes(q) ||
+            (p.studentId?.fullName || "").toLowerCase().includes(q) ||
+            (p.studentId?.mobileNumber || "").includes(q) ||
+            (p.enrollmentId?.enrollmentNumber || "").toLowerCase().includes(q)
+          );
+        });
+        const paginatedPayments = filteredPayments.slice(
+          (page - 1) * pageSize,
+          page * pageSize
+        );
+        return (
         <div className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
@@ -484,8 +605,8 @@ function FeesContent() {
                       </div>
                     </td>
                   </tr>
-                ) : payments.length > 0 ? (
-                  payments.map((p) => (
+                ) : paginatedPayments.length > 0 ? (
+                  paginatedPayments.map((p) => (
                     <tr key={p._id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3.5 px-4 font-mono font-bold text-blue-600 text-xs">
                         {p.receiptNumber || "N/A"}
@@ -529,15 +650,41 @@ function FeesContent() {
 
                       <td className="py-3.5 px-4 text-right">
                         {p.receiptId?._id ? (
-                          <a
-                            href={`/api/pdf/receipt/${p.receiptId._id}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/80 hover:bg-blue-100 transition-colors shadow-xs"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>Download PDF</span>
-                          </a>
+                          <div className="flex items-center justify-end gap-2">
+                            {(() => {
+                              const waUrl = buildReceiptShareWhatsAppUrl({
+                                mobileNumber: p.studentId?.mobileNumber,
+                                studentName: p.studentId?.fullName,
+                                courseName: p.enrollmentId?.courseNameSnapshot,
+                                enrollmentNumber: p.enrollmentId?.enrollmentNumber,
+                                receiptNumber: p.receiptNumber || p.receiptId?.receiptNumber,
+                                amountPaid: p.amount,
+                                outstandingBalance: p.enrollmentId?.outstandingBalance,
+                                paymentMethod: p.paymentMethod,
+                              });
+                              return waUrl ? (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Share Receipt on WhatsApp"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 transition-colors shadow-2xs"
+                                >
+                                  <MessageCircle className="w-3.5 h-3.5" />
+                                  <span>WhatsApp</span>
+                                </a>
+                              ) : null;
+                            })()}
+                            <a
+                              href={`/api/pdf/receipt/${p.receiptId._id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/80 hover:bg-blue-100 transition-colors shadow-xs"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>Download PDF</span>
+                            </a>
+                          </div>
                         ) : (
                           <span className="text-slate-400 italic">No receipt</span>
                         )}
@@ -554,11 +701,37 @@ function FeesContent() {
               </tbody>
             </table>
           </div>
+          <PaginationBar
+            totalItems={filteredPayments.length}
+            currentPage={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            accent="blue"
+          />
         </div>
-      )}
+        );
+      })()}
 
       {/* Tab: Installments List */}
-      {activeTab === "installments" && (
+      {activeTab === "installments" && (() => {
+        const q = searchQuery.toLowerCase().trim();
+        const filteredInstallments = installments.filter((inst) => {
+          const timing = getInstallmentTiming(inst);
+          if (overdueOnly && !timing.isOverdue) return false;
+          if (!q) return true;
+          return (
+            (inst.studentId?.fullName || "").toLowerCase().includes(q) ||
+            (inst.studentId?.mobileNumber || "").includes(q) ||
+            (inst.enrollmentId?.enrollmentNumber || "").toLowerCase().includes(q) ||
+            (inst.enrollmentId?.courseNameSnapshot || "").toLowerCase().includes(q)
+          );
+        });
+        const paginatedInstallments = filteredInstallments.slice(
+          (page - 1) * pageSize,
+          page * pageSize
+        );
+        return (
         <div className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
@@ -575,9 +748,30 @@ function FeesContent() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-normal">
-                {installments.length > 0 ? (
-                  installments.map((inst) => (
-                    <tr key={inst._id} className="hover:bg-slate-50/70 transition-colors">
+                {paginatedInstallments.length > 0 ? (
+                  paginatedInstallments.map((inst) => {
+                    const timing = getInstallmentTiming(inst);
+                    const waInstUrl =
+                      !timing.isPaid && timing.dueAmount > 0
+                        ? buildFeeReminderWhatsAppUrl({
+                            mobileNumber: inst.studentId?.mobileNumber,
+                            studentName: inst.studentId?.fullName,
+                            courseName: inst.enrollmentId?.courseNameSnapshot,
+                            enrollmentNumber: inst.enrollmentId?.enrollmentNumber,
+                            outstandingBalance: timing.dueAmount,
+                            installmentNumber: inst.installmentNumber,
+                            dueDate: inst.dueDate,
+                          })
+                        : null;
+                    return (
+                    <tr
+                      key={inst._id}
+                      className={
+                        timing.isOverdue
+                          ? "bg-rose-50/70 hover:bg-rose-50 transition-colors"
+                          : "hover:bg-slate-50/70 transition-colors"
+                      }
+                    >
                       <td className="py-3.5 px-4">
                         <p className="font-bold text-slate-900 text-xs">{inst.studentId?.fullName}</p>
                         <p className="font-mono text-blue-600 text-[11px]">
@@ -598,24 +792,33 @@ function FeesContent() {
                       </td>
 
                       <td className="py-3.5 px-4 text-slate-600">
-                        {new Date(inst.dueDate).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        <span>
+                          {new Date(inst.dueDate).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </span>
+                        {timing.isOverdue && (
+                          <span className="ml-1.5 inline-flex px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">
+                            {timing.overdueDays}d overdue
+                          </span>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4">
                         <span
                           className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
-                            inst.status === "paid"
+                            timing.isPaid
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : timing.isOverdue
+                              ? "bg-rose-100 text-rose-700 border-rose-300"
                               : inst.status === "partially_paid"
                               ? "bg-amber-50 text-amber-700 border-amber-200"
-                              : "bg-rose-50 text-rose-700 border-rose-200"
+                              : "bg-slate-100 text-slate-700 border-slate-200"
                           }`}
                         >
-                          {inst.status}
+                          {timing.isOverdue ? "OVERDUE" : inst.status}
                         </span>
                       </td>
 
@@ -630,35 +833,58 @@ function FeesContent() {
                       </td>
 
                       <td className="py-3.5 px-4 text-right">
-                        {inst.status === "paid" ? (
+                        {timing.isPaid ? (
                           <span className="text-emerald-700 font-bold text-[11px] inline-flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                             Settled
                           </span>
                         ) : (
-                          <button
-                            onClick={() => paySpecificInstallment(inst)}
-                            className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-[11px] shadow-xs inline-flex items-center gap-1 transition-colors"
-                          >
-                            <CreditCard className="w-3 h-3" />
-                            <span>Pay EMI {inst.installmentNumber} (₹{((inst.amount || 0) - (inst.paidAmount || 0)).toLocaleString("en-IN")})</span>
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            {waInstUrl && (
+                              <a
+                                href={waInstUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Send EMI WhatsApp Reminder"
+                                className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg transition-colors"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                            <button
+                              onClick={() => paySpecificInstallment(inst)}
+                              className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-[11px] shadow-xs inline-flex items-center gap-1 transition-colors"
+                            >
+                              <CreditCard className="w-3 h-3" />
+                              <span>Pay EMI {inst.installmentNumber} (₹{timing.dueAmount.toLocaleString("en-IN")})</span>
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>
-                  ))
+                  );
+                  })
                 ) : (
                   <tr>
                     <td colSpan={8} className="py-12 text-center text-slate-400">
-                      No installment plans configured.
+                      No installment schedules found matching your criteria.
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
+          <PaginationBar
+            totalItems={filteredInstallments.length}
+            currentPage={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            accent="blue"
+          />
         </div>
-      )}
+        );
+      })()}
 
       {/* Record Payment Modal */}
       {isModalOpen && (
@@ -706,7 +932,33 @@ function FeesContent() {
                   </div>
                 </div>
 
-                <div className="flex justify-center gap-3 pt-2">
+                <div className="flex flex-wrap justify-center gap-2.5 pt-2">
+                  {(() => {
+                    const matchedEnr = enrollments.find(
+                      (x) => x._id === (newReceiptResult.enrollment?._id || formData.enrollmentId)
+                    );
+                    const waUrl = buildReceiptShareWhatsAppUrl({
+                      mobileNumber: matchedEnr?.studentId?.mobileNumber,
+                      studentName: newReceiptResult.receipt?.studentName || matchedEnr?.studentId?.fullName,
+                      courseName: newReceiptResult.receipt?.courseName || newReceiptResult.enrollment?.courseNameSnapshot,
+                      enrollmentNumber: newReceiptResult.receipt?.enrollmentNumber || newReceiptResult.enrollment?.enrollmentNumber,
+                      receiptNumber: newReceiptResult.receipt?.receiptNumber,
+                      amountPaid: newReceiptResult.receipt?.currentPaymentAmount || Number(formData.amount),
+                      outstandingBalance: newReceiptResult.enrollment?.outstandingBalance,
+                      paymentMethod: newReceiptResult.receipt?.paymentMethod || formData.paymentMethod,
+                    });
+                    return waUrl ? (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-500/20"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        <span>Share on WhatsApp</span>
+                      </a>
+                    ) : null;
+                  })()}
                   <a
                     href={`/api/pdf/receipt/${newReceiptResult.receipt._id}`}
                     target="_blank"

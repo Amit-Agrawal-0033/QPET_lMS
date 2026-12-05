@@ -29,6 +29,7 @@ import {
   CheckSquare,
   Square,
   HelpCircle,
+  X,
 } from "lucide-react";
 import {
   PERMISSION_MATRIX,
@@ -93,6 +94,11 @@ export default function TrainersManagementPage() {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetTrainer, setResetTrainer] = useState<ITrainer | null>(null);
   const [newPassword, setNewPassword] = useState("");
+
+  // Delete Confirmation Modal
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteTrainer, setDeleteTrainer] = useState<ITrainer | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchTrainers = async () => {
     try {
@@ -305,26 +311,30 @@ export default function TrainersManagementPage() {
     }
   };
 
-  const handleDelete = async (trainer: ITrainer) => {
-    if (
-      !confirm(
-        `Are you sure you want to permanently delete trainer account "${trainer.name}" (${trainer.identifier})? This action will be recorded in audit logs.`
-      )
-    ) {
-      return;
-    }
+  const openDeleteModal = (trainer: ITrainer) => {
+    setDeleteTrainer(trainer);
+    setDeleteModalOpen(true);
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTrainer) return;
+    setDeleting(true);
 
     try {
-      const res = await fetch(`/api/admin/trainers?id=${trainer._id}`, { method: "DELETE" });
+      const res = await fetch(`/api/admin/trainers?id=${deleteTrainer._id}`, { method: "DELETE" });
       const data = await res.json();
       if (res.ok) {
-        setNotification({ type: "success", message: `Trainer account "${trainer.name}" deleted.` });
+        setNotification({ type: "success", message: `Trainer account "${deleteTrainer.name}" deleted.` });
+        setDeleteModalOpen(false);
+        setDeleteTrainer(null);
         fetchTrainers();
       } else {
         setNotification({ type: "error", message: data.error || "Delete failed." });
       }
     } catch {
       setNotification({ type: "error", message: "Failed to delete trainer." });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -685,7 +695,7 @@ export default function TrainersManagementPage() {
 
                               {/* Delete Account */}
                               <button
-                                onClick={() => handleDelete(t)}
+                                onClick={() => openDeleteModal(t)}
                                 title="Delete Trainer"
                                 className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                               >
@@ -1284,6 +1294,59 @@ export default function TrainersManagementPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* DELETE TRAINER CONFIRMATION MODAL                                         */}
+      {/* ========================================================================= */}
+      {deleteModalOpen && deleteTrainer && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full border border-slate-100 p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center border border-rose-200">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">Delete Trainer Account</h3>
+                  <p className="text-xs text-slate-400">Permanent action • Logged in audit trail</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/80 text-xs text-slate-700 leading-relaxed">
+              Are you sure you want to permanently delete trainer account{" "}
+              <strong className="text-slate-900">{deleteTrainer.name}</strong>{" "}
+              (<span className="font-mono text-rose-700">{deleteTrainer.identifier}</span>)? This account will immediately lose all portal access and the action will be recorded in audit logs.
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeleteModalOpen(false)}
+                disabled={deleting}
+                className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleting}
+                className="px-5 py-2 text-xs font-bold rounded-xl text-white bg-rose-600 hover:bg-rose-700 disabled:bg-rose-400 shadow-sm cursor-pointer"
+              >
+                {deleting ? "Deleting..." : "Delete Account"}
+              </button>
+            </div>
           </div>
         </div>
       )}

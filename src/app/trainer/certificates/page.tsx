@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import PaginationBar from "@/components/PaginationBar";
 import {
   Award,
   Search,
@@ -17,13 +18,17 @@ import {
   Sparkles,
   User,
   GraduationCap,
+  MessageCircle,
 } from "lucide-react";
+import { buildCertificateShareWhatsAppUrl } from "@/lib/utils/whatsapp";
 
 export default function TrainerCertificatesPage() {
   const [certificates, setCertificates] = useState<any[]>([]);
   const [eligibleEnrollments, setEligibleEnrollments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [error, setError] = useState<string | null>(null);
 
   // Current Trainer Auth & Permissions
@@ -129,7 +134,11 @@ export default function TrainerCertificatesPage() {
         return;
       }
 
-      setSuccessCert(data.certificate);
+      const matchedEnr = eligibleEnrollments.find((x) => x._id === selectedEnrollmentId);
+      setSuccessCert({
+        ...data.certificate,
+        studentMobile: matchedEnr?.studentId?.mobileNumber,
+      });
       setIsModalOpen(false);
       setIssuing(false);
       fetchCertificates();
@@ -173,7 +182,10 @@ export default function TrainerCertificatesPage() {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search certificate or student..."
               className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all shadow-xs"
             />
@@ -227,8 +239,9 @@ export default function TrainerCertificatesPage() {
           <p className="text-xs text-slate-400 mt-1">Try adjusting your search criteria</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-          {filtered.map((cert) => (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {filtered.slice((page - 1) * pageSize, page * pageSize).map((cert) => (
             <div
               key={cert._id}
               className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
@@ -269,12 +282,34 @@ export default function TrainerCertificatesPage() {
                 </div>
               </div>
 
-              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center gap-2">
+                {(() => {
+                  const waUrl = buildCertificateShareWhatsAppUrl({
+                    mobileNumber: cert.studentId?.mobileNumber,
+                    studentName: cert.studentName,
+                    courseName: cert.courseName,
+                    enrollmentNumber: cert.enrollmentNumber,
+                    certificateNumber: cert.certificateNumber,
+                    grade: cert.grade,
+                  });
+                  return waUrl ? (
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Share Certificate on WhatsApp"
+                      className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 font-bold text-xs transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>WhatsApp</span>
+                    </a>
+                  ) : null;
+                })()}
                 <a
                   href={`/api/pdf/certificate/${cert._id}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs transition-colors"
+                  className="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download PDF</span>
@@ -282,6 +317,17 @@ export default function TrainerCertificatesPage() {
               </div>
             </div>
           ))}
+          </div>
+          <div className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-xs">
+            <PaginationBar
+              totalItems={filtered.length}
+              currentPage={page}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              accent="purple"
+            />
+          </div>
         </div>
       )}
 
@@ -448,7 +494,28 @@ export default function TrainerCertificatesPage() {
               </div>
             </div>
 
-            <div className="mt-5 flex items-center gap-3">
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              {(() => {
+                const waUrl = buildCertificateShareWhatsAppUrl({
+                  mobileNumber: successCert.studentMobile || successCert.studentId?.mobileNumber,
+                  studentName: successCert.studentName,
+                  courseName: successCert.courseName,
+                  enrollmentNumber: successCert.enrollmentNumber,
+                  certificateNumber: successCert.certificateNumber,
+                  grade: successCert.grade,
+                });
+                return waUrl ? (
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-center gap-1.5 py-2 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>WhatsApp</span>
+                  </a>
+                ) : null;
+              })()}
               <a
                 href={`/api/pdf/certificate/${successCert._id}`}
                 target="_blank"

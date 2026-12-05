@@ -11,6 +11,7 @@ import {
   Calendar,
   IndianRupee,
 } from "lucide-react";
+import { getInstallmentTiming } from "@/lib/utils/emi";
 
 export default function StudentFeesPage() {
   const [data, setData] = useState<{
@@ -190,7 +191,8 @@ export default function StudentFeesPage() {
                     </thead>
                     <tbody className="divide-y divide-slate-100 font-normal">
                       {enrInsts.map((inst: any) => {
-                        const isPaid = inst.status === "paid";
+                        const timing = getInstallmentTiming({ ...inst, enrollmentId: enr });
+                        const isPaid = timing.isPaid;
                         // Find matching receipt from payments if available
                         const matchingPayment = (payments || []).find(
                           (p: any) =>
@@ -199,7 +201,14 @@ export default function StudentFeesPage() {
                         );
 
                         return (
-                          <tr key={inst._id} className="hover:bg-slate-50/70 transition-colors">
+                          <tr
+                            key={inst._id}
+                            className={
+                              timing.isOverdue
+                                ? "bg-rose-50/70 hover:bg-rose-50 transition-colors"
+                                : "hover:bg-slate-50/70 transition-colors"
+                            }
+                          >
                             <td className="py-2.5 px-3 font-bold text-slate-800">
                               EMI {inst.installmentNumber}
                             </td>
@@ -210,23 +219,32 @@ export default function StudentFeesPage() {
                               ₹{(inst.paidAmount || 0).toLocaleString("en-IN")}
                             </td>
                             <td className="py-2.5 px-3 text-slate-600">
-                              {new Date(inst.dueDate).toLocaleDateString("en-IN", {
-                                day: "numeric",
-                                month: "short",
-                                year: "numeric",
-                              })}
+                              <span>
+                                {new Date(inst.dueDate).toLocaleDateString("en-IN", {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                })}
+                              </span>
+                              {timing.isOverdue && (
+                                <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">
+                                  {timing.overdueDays}d overdue
+                                </span>
+                              )}
                             </td>
                             <td className="py-2.5 px-3">
                               <span
                                 className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
                                   isPaid
                                     ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                    : timing.isOverdue
+                                    ? "bg-rose-100 text-rose-700 border-rose-300"
                                     : inst.status === "partially_paid"
                                     ? "bg-amber-50 text-amber-700 border-amber-200"
-                                    : "bg-rose-50 text-rose-700 border-rose-200"
+                                    : "bg-slate-100 text-slate-700 border-slate-200"
                                 }`}
                               >
-                                {inst.status}
+                                {timing.isOverdue ? "OVERDUE" : inst.status}
                               </span>
                             </td>
                             <td className="py-2.5 px-3 text-slate-500">

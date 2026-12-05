@@ -239,7 +239,11 @@ export default function TrainerRegistrationsPage() {
   };
 
   const copyCreds = (u: string, p: string) => {
-    const text = `QPET LMS Student Login Credentials:\nLogin Mobile: ${u}\nPassword: ${p}\nPortal URL: http://localhost:3005/login`;
+    const loginUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/login`
+        : "https://qpetlms.qgroup.co.in/login";
+    const text = `QPET LMS Student Login Credentials:\nLogin Mobile: ${u}\nPassword: ${p}\nPortal URL: ${loginUrl}`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);

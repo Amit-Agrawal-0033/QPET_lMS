@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import PaginationBar from "@/components/PaginationBar";
 import {
   FileCheck2,
   Plus,
@@ -28,6 +29,9 @@ export default function AdminEnrollmentsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+  const isInitialMount = useRef(true);
 
   // Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -50,8 +54,19 @@ export default function AdminEnrollmentsPage() {
   }, []);
 
   useEffect(() => {
-    fetchEnrollments();
-  }, [statusFilter, paymentStatusFilter]);
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      fetchEnrollments();
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setPage(1);
+      fetchEnrollments();
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [search, statusFilter, paymentStatusFilter]);
 
   const fetchEnrollments = async () => {
     try {
@@ -302,7 +317,7 @@ export default function AdminEnrollmentsPage() {
                   </td>
                 </tr>
               ) : enrollments.length > 0 ? (
-                enrollments.map((enr) => (
+                enrollments.slice((page - 1) * pageSize, page * pageSize).map((enr) => (
                   <tr key={enr._id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3.5 px-4 font-mono font-bold text-blue-600 text-xs sm:text-sm">
                       {enr.enrollmentNumber}
@@ -378,6 +393,14 @@ export default function AdminEnrollmentsPage() {
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          totalItems={enrollments.length}
+          currentPage={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          accent="blue"
+        />
       </div>
 
       {/* Create Enrollment Modal */}

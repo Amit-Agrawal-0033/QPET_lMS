@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import PaginationBar from "@/components/PaginationBar";
 import {
   Award,
   Plus,
@@ -17,13 +18,18 @@ import {
   User,
   Calendar,
   Lock,
+  MessageCircle,
 } from "lucide-react";
+import { buildCertificateShareWhatsAppUrl } from "@/lib/utils/whatsapp";
 
 export default function AdminCertificatesPage() {
   const [certificates, setCertificates] = useState<any[]>([]);
   const [eligibleEnrollments, setEligibleEnrollments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+  const isInitialMount = useRef(true);
   const [currentUser, setCurrentUser] = useState<{
     id: string;
     identifier: string;
@@ -45,9 +51,12 @@ export default function AdminCertificatesPage() {
   });
   const [revokeReason, setRevokeReason] = useState("");
   const [processing, setProcessing] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string; downloadId?: string } | null>(
-    null
-  );
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+    downloadId?: string;
+    whatsAppUrl?: string | null;
+  } | null>(null);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -56,8 +65,22 @@ export default function AdminCertificatesPage() {
         if (d.authenticated && d.user) setCurrentUser(d.user);
       })
       .catch(() => {});
-    fetchData();
   }, []);
+
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      fetchData();
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setPage(1);
+      fetchData();
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const canGenerate =
     currentUser?.role === "admin" ||
@@ -130,10 +153,23 @@ export default function AdminCertificatesPage() {
         return;
       }
 
+      const issuedCert = data.certificate;
+      const whatsAppUrl = issuedCert
+        ? buildCertificateShareWhatsAppUrl({
+            mobileNumber: selectedEnrollment.studentId?.mobileNumber,
+            studentName: issuedCert.studentName || selectedEnrollment.studentId?.fullName,
+            courseName: issuedCert.courseName || selectedEnrollment.courseNameSnapshot,
+            enrollmentNumber: issuedCert.enrollmentNumber || selectedEnrollment.enrollmentNumber,
+            certificateNumber: issuedCert.certificateNumber,
+            grade: issuedCert.grade,
+          })
+        : null;
+
       setFeedback({
         type: "success",
         text: data.message || "Certificate generated successfully.",
-        downloadId: data.certificate?._id,
+        downloadId: issuedCert?._id,
+        whatsAppUrl,
       });
       setIsIssueModalOpen(false);
       fetchData();
@@ -240,17 +276,30 @@ export default function AdminCertificatesPage() {
             <span className="font-medium">{feedback.text}</span>
           </div>
 
-          {feedback.downloadId && (
-            <a
-              href={`/api/pdf/certificate/${feedback.downloadId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs shrink-0"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Download PDF</span>
-            </a>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            {feedback.whatsAppUrl && (
+              <a
+                href={feedback.whatsAppUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition-all shadow-2xs shrink-0"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>Share on WhatsApp</span>
+              </a>
+            )}
+            {feedback.downloadId && (
+              <a
+                href={`/api/pdf/certificate/${feedback.downloadId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download PDF</span>
+              </a>
+            )}
+          </div>
         </div>
       )}
 
@@ -379,7 +428,7 @@ export default function AdminCertificatesPage() {
                     </td>
                   </tr>
                 ) : certificates.length > 0 ? (
-                  certificates.map((cert) => (
+                  certificates.slice((page - 1) * pageSize, page * pageSize).map((cert) => (
                     <tr key={cert._id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3.5 px-4 font-mono font-bold text-blue-600 text-xs">
                         {cert.certificateNumber}
@@ -427,6 +476,28 @@ export default function AdminCertificatesPage() {
                         <div className="flex items-center justify-end gap-2">
                           {cert.status === "issued" && (
                             <>
+                              {(() => {
+                                const waUrl = buildCertificateShareWhatsAppUrl({
+                                  mobileNumber: cert.studentId?.mobileNumber,
+                                  studentName: cert.studentName,
+                                  courseName: cert.courseName,
+                                  enrollmentNumber: cert.enrollmentNumber,
+                                  certificateNumber: cert.certificateNumber,
+                                  grade: cert.grade,
+                                });
+                                return waUrl ? (
+                                  <a
+                                    href={waUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Share Certificate on WhatsApp"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100 transition-colors shadow-2xs"
+                                  >
+                                    <MessageCircle className="w-3.5 h-3.5" />
+                                    <span>WhatsApp</span>
+                                  </a>
+                                ) : null;
+                              })()}
                               <a
                                 href={`/api/pdf/certificate/${cert._id}`}
                                 target="_blank"
@@ -470,6 +541,14 @@ export default function AdminCertificatesPage() {
               </tbody>
             </table>
           </div>
+          <PaginationBar
+            totalItems={certificates.length}
+            currentPage={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            accent="blue"
+          />
         </div>
       </div>
 

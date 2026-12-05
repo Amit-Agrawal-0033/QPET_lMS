@@ -23,6 +23,7 @@ export async function GET(req: NextRequest) {
     }
 
     const receipts = await FeeReceipt.find(filter)
+      .populate("studentId", "mobileNumber")
       .sort({ receiptDate: -1 })
       .lean();
 

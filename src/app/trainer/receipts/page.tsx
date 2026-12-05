@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import PaginationBar from "@/components/PaginationBar";
 import {
   Receipt,
   Search,
@@ -13,12 +14,17 @@ import {
   Sparkles,
   Printer,
   ShieldCheck,
+  MessageCircle,
 } from "lucide-react";
+import { buildReceiptShareWhatsAppUrl } from "@/lib/utils/whatsapp";
 
 export default function TrainerReceiptsPage() {
   const [receipts, setReceipts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+  const isInitialMount = useRef(true);
 
   const [currentUser, setCurrentUser] = useState<{
     role: string;
@@ -34,8 +40,22 @@ export default function TrainerReceiptsPage() {
         }
       })
       .catch(() => {});
-    fetchReceipts();
   }, []);
+
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      fetchReceipts();
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setPage(1);
+      fetchReceipts();
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const fetchReceipts = async () => {
     try {
@@ -149,7 +169,7 @@ export default function TrainerReceiptsPage() {
                   </td>
                 </tr>
               ) : receipts.length > 0 ? (
-                receipts.map((rec) => (
+                receipts.slice((page - 1) * pageSize, page * pageSize).map((rec) => (
                   <tr key={rec._id} className="hover:bg-purple-50/30 transition-colors">
                     <td className="py-3.5 px-4 font-mono font-bold text-purple-700 text-xs">
                       {rec.receiptNumber}
@@ -199,6 +219,30 @@ export default function TrainerReceiptsPage() {
                     <td className="py-3.5 px-4 text-right">
                       {canDownloadReceipts ? (
                         <div className="flex items-center justify-end gap-2">
+                          {(() => {
+                            const waUrl = buildReceiptShareWhatsAppUrl({
+                              mobileNumber: rec.studentId?.mobileNumber,
+                              studentName: rec.studentName,
+                              courseName: rec.courseName,
+                              enrollmentNumber: rec.enrollmentNumber,
+                              receiptNumber: rec.receiptNumber,
+                              amountPaid: rec.currentPaymentAmount,
+                              outstandingBalance: rec.outstandingBalanceAfterThis,
+                              paymentMethod: rec.paymentMethod,
+                            });
+                            return waUrl ? (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Share Receipt on WhatsApp"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 transition-all shadow-2xs"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
+                                <span>WhatsApp</span>
+                              </a>
+                            ) : null;
+                          })()}
                           <a
                             href={`/api/pdf/receipt/${rec._id}`}
                             target="_blank"
@@ -225,6 +269,14 @@ export default function TrainerReceiptsPage() {
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          totalItems={receipts.length}
+          currentPage={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          accent="purple"
+        />
       </div>
     </div>
   );

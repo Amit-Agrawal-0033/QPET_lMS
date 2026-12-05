@@ -23,12 +23,15 @@ import {
   Lock,
   KeyRound,
 } from "lucide-react";
+import PaginationBar from "@/components/PaginationBar";
 
 export default function TrainerStudentsPage() {
   const [students, setStudents] = useState<any[]>([]);
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [error, setError] = useState<string | null>(null);
 
   // Current Trainer Auth & Permissions
@@ -271,7 +274,10 @@ export default function TrainerStudentsPage() {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search name, phone, course..."
               className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all shadow-xs"
             />
@@ -315,8 +321,9 @@ export default function TrainerStudentsPage() {
           <p className="text-xs text-slate-400 mt-1">Try adjusting your search criteria</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-          {filtered.map((s) => (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {filtered.slice((page - 1) * pageSize, page * pageSize).map((s) => (
             <div
               key={s._id}
               className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
@@ -381,6 +388,17 @@ export default function TrainerStudentsPage() {
               </div>
             </div>
           ))}
+          </div>
+          <div className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-xs">
+            <PaginationBar
+              totalItems={filtered.length}
+              currentPage={page}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              accent="purple"
+            />
+          </div>
         </div>
       )}
 
