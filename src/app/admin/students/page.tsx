@@ -625,16 +625,16 @@ export default function AdminStudentsPage() {
 
       {/* Edit Student Details Modal */}
       {isEditModalOpen && selectedStudent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
-          <div className="w-full max-w-xl bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 my-8">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Edit2 className="w-5 h-5 text-blue-600" />
-                Edit Student Details: {selectedStudent.fullName}
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-sm">
+          <div className="w-full max-w-xl bg-white border border-slate-200 rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 min-w-0">
+                <Edit2 className="w-5 h-5 text-blue-600 shrink-0" />
+                <span className="truncate">Edit Student Details: {selectedStudent.fullName}</span>
               </h2>
               <button
                 onClick={() => setIsEditModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -949,16 +949,16 @@ export default function AdminStudentsPage() {
 
       {/* Direct Add Student Modal */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
-          <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 my-8">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-blue-600" />
-                Admin Student Direct Registration
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-sm">
+          <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2 min-w-0">
+                <UserPlus className="w-5 h-5 text-blue-600 shrink-0" />
+                <span className="truncate">Admin Student Direct Registration</span>
               </h2>
               <button
                 onClick={() => setIsAddModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100"
+                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -971,7 +971,7 @@ export default function AdminStudentsPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Full Legal Name *
@@ -1002,7 +1002,7 @@ export default function AdminStudentsPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 sm:gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Mobile Number * (Username)
@@ -1030,7 +1030,7 @@ export default function AdminStudentsPage() {
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
-                <div>
+                <div className="sm:col-span-2 md:col-span-1">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Gender
                   </label>
@@ -1048,13 +1048,13 @@ export default function AdminStudentsPage() {
               </div>
 
               {/* Login Credentials Setup */}
-              <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-100 space-y-2.5">
-                <div className="flex justify-between items-center">
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-blue-50/60 border border-blue-100 space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <label className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
-                    <Key className="w-3.5 h-3.5 text-blue-600" />
-                    Student Login Password
+                    <Key className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    <span>Student Login Password</span>
                   </label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -1112,12 +1112,12 @@ export default function AdminStudentsPage() {
               </div>
 
               {/* Immediate Course Enrollment */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
                 <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                   Immediate Course Enrollment (Optional)
                 </h3>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Select Course
@@ -1163,7 +1163,7 @@ export default function AdminStudentsPage() {
 
                 {formData.courseId && (
                   <div className="space-y-3 pt-3 border-t border-slate-200/80">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Discount / Concession Amount (INR)
@@ -1236,6 +1236,12 @@ export default function AdminStudentsPage() {
                                 <span>- ₹{discount.toLocaleString("en-IN")}</span>
                               </div>
                             )}
+                            {discount > baseFee && (
+                              <div className="flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50/80 px-2.5 py-1.5 rounded-lg border border-amber-200/80">
+                                <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                <span>Discount exceeds base fee (Net payable is ₹0).</span>
+                              </div>
+                            )}
                             <div className="flex justify-between items-center pt-1 border-t border-blue-200/80 font-bold">
                               <span className="text-slate-800">Final Net Payable Fee:</span>
                               <span className="text-blue-700 text-sm font-black">₹{netFee.toLocaleString("en-IN")}</span>
@@ -1243,7 +1249,7 @@ export default function AdminStudentsPage() {
                           </div>
 
                           {formData.paymentType === "installment" && (
-                            <div className="p-2.5 bg-amber-50/70 border border-amber-200/80 rounded-xl text-[11px] text-amber-900 flex items-center justify-between font-semibold">
+                            <div className="p-2.5 bg-amber-50/70 border border-amber-200/80 rounded-xl text-[11px] text-amber-900 flex flex-wrap items-center justify-between gap-1 font-semibold">
                               <span>Monthly EMI Schedule:</span>
                               <span>
                                 {formData.installmentCount} Monthly EMIs of ~₹{perInst.toLocaleString("en-IN")} each
@@ -1257,18 +1263,18 @@ export default function AdminStudentsPage() {
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 pt-4 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
+                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-xl border border-slate-200 sm:border-transparent text-center"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2"
+                  className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-sm transition-all flex items-center justify-center gap-2"
                 >
                   {saving ? "Registering..." : "Register Student"}
                 </button>
